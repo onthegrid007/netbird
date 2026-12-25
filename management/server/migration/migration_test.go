@@ -205,6 +205,52 @@ func TestMigrateNetIPFieldFromBlobToJSON_WithJSONData(t *testing.T) {
 	assert.JSONEq(t, `"10.0.0.1"`, jsonStr, "Data should be unchanged")
 }
 
+func TestMigrateSetupKeyToHashedSetupKey_LegacySQLiteColumn(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		hasPlainKey bool
+		blockDrop   bool
+	}{
+		{name: "populated", hasPlainKey: true},
+		{name: "no plain keys"},
+		{name: "rollback on failed drop", hasPlainKey: true, blockDrop: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+			require.NoError(t, err)
+			conn, err := db.DB()
+			require.NoError(t, err)
+			t.Cleanup(func() { require.NoError(t, conn.Close()) })
+			conn.SetMaxOpenConns(1)
+			require.NoError(t, db.AutoMigrate(&types.SetupKey{}))
+			require.NoError(t, db.Exec("CREATE TABLE peers (id TEXT PRIMARY KEY, setup_key TEXT)").Error)
+			require.NoError(t, db.Exec("INSERT INTO peers VALUES (?, ?)", "test-peer", "synthetic").Error)
+			const plain = "syntheti-c-only-0000-0000-000000000000"
+			if tc.hasPlainKey {
+				require.NoError(t, db.Create(&types.SetupKey{Id: "test-key", Key: plain}).Error)
+			}
+			if tc.blockDrop {
+				require.NoError(t, db.Exec("CREATE INDEX legacy_key ON peers(setup_key)").Error)
+			}
+
+			err = migration.MigrateSetupKeyToHashedSetupKey[types.SetupKey](context.Background(), db)
+			if tc.blockDrop {
+				require.ErrorContains(t, err, "drop legacy peers.setup_key")
+				var key types.SetupKey
+				require.NoError(t, db.First(&key).Error)
+				require.Equal(t, plain, key.Key)
+				return
+			}
+			require.NoError(t, err)
+			require.False(t, db.Migrator().HasColumn("peers", "setup_key"))
+			var count int64
+			require.NoError(t, db.Table("peers").Where("id = ?", "test-peer").Count(&count).Error)
+			require.Equal(t, int64(1), count)
+			require.NoError(t, migration.MigrateSetupKeyToHashedSetupKey[types.SetupKey](context.Background(), db))
+		})
+	}
+}
+
 func TestMigrateSetupKeyToHashedSetupKey_ForPlainKey(t *testing.T) {
 	db := setupDatabase(t)
 

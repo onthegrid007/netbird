@@ -251,8 +251,7 @@ func MigrateSetupKeyToHashedSetupKey[T any](ctx context.Context, db *gorm.DB) er
 		}
 
 		if len(rows) == 0 {
-			log.WithContext(ctx).Infof("No plain setup keys found in table %s, no migration needed", tableName)
-			return nil
+			log.WithContext(ctx).Infof("No plain setup keys found in table %s", tableName)
 		}
 
 		for _, row := range rows {
@@ -280,8 +279,10 @@ func MigrateSetupKeyToHashedSetupKey[T any](ctx context.Context, db *gorm.DB) er
 			}
 		}
 
-		if err := tx.Exec(fmt.Sprintf("ALTER TABLE %s DROP COLUMN IF EXISTS %s", "peers", "setup_key")).Error; err != nil {
-			log.WithContext(ctx).Errorf("Failed to drop column %s: %v", "setup_key", err)
+		if tx.Migrator().HasColumn("peers", "setup_key") {
+			if err := tx.Exec("ALTER TABLE peers DROP COLUMN setup_key").Error; err != nil {
+				return fmt.Errorf("drop legacy peers.setup_key column: %w", err)
+			}
 		}
 
 		return nil
