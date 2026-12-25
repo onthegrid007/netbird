@@ -26,6 +26,7 @@ func TestGetExitNodePeers_ReadsMigratedSchema(t *testing.T) {
 
 	conn, err := networkmap_sqlite.NewSqliteStore("store.db", dir)
 	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 
 	for _, stmt := range []string{
 		`insert into exit_nodes (id, account_id, public_id, name, description, enabled, auto_apply)

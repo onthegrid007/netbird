@@ -26,8 +26,9 @@ import (
 
 func runTestForAllEngines(t *testing.T, testDataFile string, f func(t *testing.T, store Store)) {
 	t.Helper()
+	selectedEngine := os.Getenv("NETBIRD_STORE_ENGINE")
 	for _, engine := range supportedEngines {
-		if os.Getenv("NETBIRD_STORE_ENGINE") != "" && os.Getenv("NETBIRD_STORE_ENGINE") != string(engine) {
+		if selectedEngine != "" && selectedEngine != string(engine) {
 			continue
 		}
 		t.Setenv("NETBIRD_STORE_ENGINE", string(engine))
@@ -38,14 +39,14 @@ func runTestForAllEngines(t *testing.T, testDataFile string, f func(t *testing.T
 		t.Run(string(engine), func(t *testing.T) {
 			f(t, store)
 		})
-		os.Unsetenv("NETBIRD_STORE_ENGINE")
 	}
 }
 
 func runTestForAllEnginesNoSqliteSeed(t *testing.T, testDataFile string, f func(t *testing.T, engine string, store Store)) {
 	t.Helper()
+	selectedEngine := os.Getenv("NETBIRD_STORE_ENGINE")
 	for _, engine := range supportedEngines {
-		if os.Getenv("NETBIRD_STORE_ENGINE") != "" && os.Getenv("NETBIRD_STORE_ENGINE") != string(engine) {
+		if selectedEngine != "" && selectedEngine != string(engine) {
 			continue
 		}
 		t.Setenv("NETBIRD_STORE_ENGINE", string(engine))
@@ -54,7 +55,6 @@ func runTestForAllEnginesNoSqliteSeed(t *testing.T, testDataFile string, f func(
 		t.Cleanup(cleanUp)
 		assert.NoError(t, err)
 		f(t, string(engine), store)
-		os.Unsetenv("NETBIRD_STORE_ENGINE")
 	}
 }
 

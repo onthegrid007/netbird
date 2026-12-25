@@ -29,6 +29,7 @@ func TestGetAccountSettings_ReadsPQMLKEMMode(t *testing.T) {
 
 	conn, err := networkmap_sqlite.NewSqliteStore("store.db", dir)
 	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 
 	info, err := conn.UsingConn().GetAccountSettings(ctx, accountID)
 	require.NoError(t, err)

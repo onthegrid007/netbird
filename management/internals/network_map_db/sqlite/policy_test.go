@@ -26,6 +26,7 @@ func TestGetPolicies_QueryMatchesMigratedSchema(t *testing.T) {
 
 	conn, err := networkmap_sqlite.NewSqliteStore("store.db", dir)
 	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, conn.Close()) })
 
 	_, _, _, err = conn.UsingConn().GetPolicies(context.Background(), "nonexistent-account")
 	require.NoError(t, err, "every column GetPoliciesQuery selects must exist in the migrated schema")
